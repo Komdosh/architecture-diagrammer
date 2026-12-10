@@ -16,8 +16,12 @@ class Conflict(Exception):
 
 
 def checkout_key(directory):
+    # A caller such as a Git hook may export repository context for a different checkout.
+    env = os.environ.copy()
+    for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"):
+        env.pop(name, None)
     result = subprocess.run(["git", "-C", directory, "rev-parse", "--show-toplevel"],
-                            capture_output=True)
+                            env=env, capture_output=True)
     if result.returncode:
         raise ValueError(f"Cannot resolve checkout {directory}: {os.fsdecode(result.stderr).strip()}")
     root = Path(os.fsdecode(result.stdout).removesuffix("\n")).resolve(strict=True)

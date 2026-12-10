@@ -8,6 +8,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 
 
 SCRIPT = (Path(__file__).resolve().parents[1] / "plugins/komdosh-architect/skills"
@@ -79,7 +80,8 @@ class SessionClaimTests(unittest.TestCase):
         self.assertEqual(second.returncode, 3, second.stderr)
         self.assertNotIn("task:b", self.owners())
         self.assertEqual(subprocess.check_output([*git, "branch", "--show-current"], text=True).strip(), "main")
-        independent = self.request("two", "claim", "task:B", "--checkout", linked)
+        with patch.dict(os.environ, {"GIT_DIR": str(checkout / ".git"), "GIT_WORK_TREE": str(checkout)}):
+            independent = self.request("two", "claim", "task:B", "--checkout", linked)
         self.assertEqual(independent.returncode, 0, independent.stderr)
         self.assertEqual(self.request("one", "release", "--checkout", alias).returncode, 0)
         switched = subprocess.run(guarded_switch, capture_output=True, text=True)
