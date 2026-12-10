@@ -226,13 +226,18 @@ def validate_readme(plugin_names: list[str], known_refs: set[str], errors: list[
 
 def validate_roles(errors: list[str]) -> None:
     skill = ROOT / "plugins/komdosh-architect/skills/komdosh-orchestrate"
-    routes = dict(ROLE_LINK_RE.findall((skill / "SKILL.md").read_text()))
+    entrypoint = skill / "SKILL.md"
+    if not entrypoint.is_file():
+        errors.append("Missing orchestrator SKILL.md")
+        return
+    routes = ROLE_LINK_RE.findall(entrypoint.read_text())
     packaged = {path.stem for path in (skill / "roles").glob("*.toml")}
-    if not packaged or packaged != set(routes):
+    if not packaged or packaged != {name for name, _ in routes}:
         errors.append("Orchestration role routes and packaged definitions must match")
-    for role in sorted(packaged):
-        if not role.startswith("komdosh-") or routes.get(role) != f"roles/{role}.toml":
+    for role, target in routes:
+        if not role.startswith("komdosh-") or target != f"roles/{role}.toml":
             errors.append(f"Invalid role name or link for {role}")
+    for role in sorted(packaged):
         path = skill / "roles" / f"{role}.toml"
         try:
             config = tomllib.loads(path.read_text())

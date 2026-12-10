@@ -18,4 +18,4 @@ Select the reference that resolves the question.
 | Which decisions apply and what differs in the code? | [Decisions and review](references/decisions-review.md) |
 | Which interactions should a diagram explain? | [Diagrams](references/diagrams.md) |
 
-Return the recommended design or concrete review findings, the evidence and any material alternative or unresolved owner decision. For implementation handoff, identify affected work items, contract order, compatibility period and observable acceptance checks. The orchestrator owns execution and acceptance.
+Return the recommended design or concrete review findings, the evidence and any material alternative or unresolved owner decision. For implementation handoff, identify affected work items, contract order, compatibility period and observable acceptance checks. When changing a durable contract or stored data, state how existing consumers keep working during rollout and whether rollback restores the original behavior and data. For an implementation run, the main chat tracks technical acceptance. Record owner decisions separately when the project requires them.

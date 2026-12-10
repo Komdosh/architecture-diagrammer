@@ -1,0 +1,95 @@
+"""Exercise the shipped role installer in disposable copies of a plugin and workspace."""
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+PLUGIN = Path(__file__).resolve().parents[1] / "plugins/komdosh-architect"
+SKILL = Path("skills/komdosh-orchestrate")
+ROLE = "komdosh-planner.toml"
+
+
+class InstallerTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        self.plugin = root / "installed/komdosh-architect"
+        shutil.copytree(PLUGIN, self.plugin)
+        self.script = self.plugin / SKILL / "scripts/install_roles.py"
+        self.sources = self.plugin / SKILL / "roles"
+        self.root = root / "workspace"
+        self.root.mkdir()
+        self.targets = self.root / ".codex/agents"
+
+    def run_installer(self, *args, succeeds=True):
+        result = subprocess.run([sys.executable, self.script, *args, self.root],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode == 0, succeeds, result.stdout + result.stderr)
+        return result
+
+    def test_partial_bundle_preserves_workspace(self):
+        (self.sources / ROLE).unlink()
+        self.run_installer(succeeds=False)
+        self.assertFalse(self.targets.exists())
+
+    def test_empty_bundle_preserves_workspace(self):
+        shutil.rmtree(self.sources)
+        self.run_installer(succeeds=False)
+        self.assertFalse(self.targets.exists())
+
+    def test_check_and_refresh(self):
+        self.run_installer("--check", succeeds=False)
+        self.assertFalse(self.targets.exists())
+        self.run_installer()
+        installed = self.targets / ROLE
+        unchanged = installed.stat().st_mtime_ns
+        self.run_installer("--check")
+        self.run_installer()
+        self.assertEqual(installed.stat().st_mtime_ns, unchanged)
+        source = self.sources / ROLE
+        source.write_bytes(source.read_bytes() + b"# next release\n")
+        self.run_installer("--check", succeeds=False)
+        self.assertEqual(installed.stat().st_mtime_ns, unchanged)
+        self.run_installer()
+        self.run_installer("--check")
+        self.assertEqual(installed.read_bytes().split(b"\n", 1)[1], source.read_bytes())
+
+    def test_local_edit_blocks_entire_update(self):
+        self.run_installer()
+        first = self.targets / "komdosh-backend-implementer.toml"
+        before = first.read_bytes()
+        source = self.sources / first.name
+        source.write_bytes(source.read_bytes() + b"# new release\n")
+        custom = self.targets / ROLE
+        custom.write_bytes(custom.read_bytes() + b"# my changes\n")
+        self.run_installer(succeeds=False)
+        self.assertTrue(custom.read_bytes().endswith(b"# my changes\n"))
+        self.assertEqual(first.read_bytes(), before)
+
+    def test_separate_checkout_link(self):
+        checkout = self.root.parent / "checkout/plugins/komdosh-architect"
+        shutil.copytree(self.plugin, checkout)
+        self.targets.mkdir(parents=True)
+        target = self.targets / ROLE
+        source = checkout / SKILL / "roles" / ROLE
+        target.symlink_to(source)
+        self.run_installer()
+        self.assertFalse(target.is_symlink())
+        self.assertEqual(target.read_bytes().split(b"\n", 1)[1], source.read_bytes())
+
+    def test_unrelated_link_preserved(self):
+        self.targets.mkdir(parents=True)
+        local = self.root / ROLE
+        local.write_text("# local config\n")
+        (self.targets / ROLE).symlink_to(local)
+        self.run_installer(succeeds=False)
+        self.assertTrue((self.targets / ROLE).is_symlink())
+        self.assertEqual(list(self.targets.iterdir()), [self.targets / ROLE])
+
+
+if __name__ == "__main__":
+    unittest.main()
