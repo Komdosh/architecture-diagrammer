@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +25,7 @@ FRONTMATTER_NAME_RE = re.compile(r"(?m)^name:\s*([A-Za-z0-9_-]+)\s*$")
 FRONTMATTER_DESCRIPTION_RE = re.compile(r"(?m)^description:\s*(.+?)\s*$")
 SKILL_REF_RE = re.compile(r"\$([a-z0-9-]+):([a-z0-9-]+)")
 LOCAL_MD_LINK_RE = re.compile(r"\[[^\]]+\]\((?!https?://|#)([^)]+\.md)\)")
+ROLE_LINK_RE = re.compile(r"\[([^\]]+)\]\((roles/[^)]+)\)")
 ALLOWED_INSTALLATION = {"NOT_AVAILABLE", "AVAILABLE", "INSTALLED_BY_DEFAULT"}
 ALLOWED_AUTHENTICATION = {"ON_INSTALL", "ON_USE"}
 
@@ -222,11 +224,33 @@ def validate_readme(plugin_names: list[str], known_refs: set[str], errors: list[
             errors.append(f"README.md does not show invocation ${ref}")
 
 
+def validate_roles(errors: list[str]) -> None:
+    skill = ROOT / "plugins/komdosh-architect/skills/komdosh-orchestrate"
+    routes = dict(ROLE_LINK_RE.findall((skill / "SKILL.md").read_text()))
+    packaged = {path.stem for path in (skill / "roles").glob("*.toml")}
+    if not packaged or packaged != set(routes):
+        errors.append("Orchestration role routes and packaged definitions must match")
+    for role in sorted(packaged):
+        if not role.startswith("komdosh-") or routes.get(role) != f"roles/{role}.toml":
+            errors.append(f"Invalid role name or link for {role}")
+        path = skill / "roles" / f"{role}.toml"
+        try:
+            config = tomllib.loads(path.read_text())
+        except tomllib.TOMLDecodeError as exc:
+            errors.append(f"{path.name}: {exc}")
+            continue
+        if config.get("name") != role:
+            errors.append(f"{path.name}: role name must match filename")
+        for field in ("description", "developer_instructions"):
+            require_text(config, field, role, errors)
+
+
 def main() -> int:
     errors: list[str] = []
     plugin_names, known_refs = validate_marketplace(errors)
     validate_namespaced_refs(known_refs, errors)
     validate_readme(plugin_names, known_refs, errors)
+    validate_roles(errors)
     if errors:
         print("Marketplace validation failed:")
         for error in errors:

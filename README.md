@@ -1,77 +1,47 @@
 # Komdosh Architect
 
-Komdosh Architect is one compact [Codex plugin](plugins/komdosh-architect) for evidence-driven software architecture. It replaces the former marketplace of 15 stage-specific plugins and 137 micro-skills with one skill and seven references that are loaded only when relevant.
-
-## What it covers
-
-- requirements, scope, domain language, lifecycles, and invariants
-- service/module boundaries, data ownership, APIs, events, webhooks, and batch flows
-- load, deployment, reliability, operations, and observability
-- security architecture, abuse cases, risk, and readiness
-- ADR discovery, decision drift, and architecture review against actual code
-- source-backed diagrams
-- stakeholder acceptance and Jira/delivery handoff
-
-The workflow is intentionally non-linear. Start at the user's problem and load only the matching reference.
+Give the main chat in Codex App a task with **fully autonomously implement** followed by an issue key or a description. The [development plugin](plugins/komdosh-architect) delegates planning, assigns independent changes, and asks a separate QA agent to check the integrated result. Use your normal ChatGPT sign-in. Agents share the plan's usage allowance.
 
 ## Install
 
-Add this repository as a local marketplace, then install its single plugin:
-
-```bash
-codex plugin marketplace add /absolute/path/to/komdosh-architect
+```sh
+codex plugin marketplace add https://github.com/Komdosh/komdosh-architect.git
 codex plugin add komdosh-architect@komdosh-architect
 ```
 
-Start a new Codex task after installation or update so the new skill is loaded.
+For an existing Git marketplace, run `codex plugin marketplace upgrade komdosh-architect` and `codex plugin add komdosh-architect@komdosh-architect`. Open a fresh Codex chat in the target workspace.
+
+The plugin packages the role instructions with the skill. It can delegate through built-in agents immediately. To also expose the named agent types to other workflows in a trusted project, run the following from a stable checkout of this repository. It links the packaged TOML definitions into the workspace and preserves existing custom roles. Update the checkout alongside the plugin when using links.
+
+```sh
+python3 scripts/link_roles.py /path/to/workspace
+```
 
 ## Use
 
 ```text
-Use $komdosh-architect:architecture to review this service architecture against the implementation.
+fully autonomously implement support for empty input in the CSV importer. Verify locally.
 ```
 
-```text
-Use $komdosh-architect:architecture to decide the service, data, and integration boundaries for this feature.
-```
+Explicit invocation works too. Use `$komdosh-architect:komdosh-orchestrate` for implementation and `$komdosh-architect:komdosh-design` for a design decision or read-only architecture review.
 
-```text
-Use $komdosh-architect:architecture to produce a source-backed deployment diagram and readiness verdict.
-```
+| Stage | Owner | Output the next stage consumes |
+| --- | --- | --- |
+| Plan | komdosh-planner | Criteria, sources, dependencies, write scopes and checks |
+| Implement | komdosh-implementer or komdosh-backend-implementer | Integrated changes and candidate revisions |
+| Accept | komdosh-qa | Evidence by criterion, failed scenarios and pending live checks |
+| Deliver when requested or covered by project policy | komdosh-delivery | Verified revisions, CI and release evidence for final QA |
 
-The skill leads with the requested decision or verdict, labels assumptions, and keeps supporting detail proportional to the task.
+QA sends a defect to its implementing owner and a missing requirement back to planning. A changed revision invalidates affected checks. The main chat reports completion after the required evidence exists. These transitions are instructions executed by Codex in the active thread. For a resumed run the orchestrator reconciles current state before retrying an external action.
 
-## Migration from 0.2.x
+## Adapt to a workspace
 
-This is a breaking packaging change. Every former plugin and namespaced micro-skill maps to the unified entrypoint:
+In the project's AGENTS.md route direct `fully autonomously implement <task>` requests to `$komdosh-architect:komdosh-orchestrate` and explicitly request delegation. Link local issue sources, verification commands, approval rules and release procedures there. To extend the graph, specify when the stage runs, its owner, the evidence it produces and what happens on failure. For example, after candidate QA a release agent can wait for CI on the accepted SHA and return the deployed digest for live QA. Quoting the trigger in a setup or review request does not start a development run.
 
-```text
-$komdosh-architect:architecture
-```
+## Upgrade from 1.x
 
-Existing namespaced prompts for the former security designer, diagrammer, Jira tasker, and other stage plugins must be updated. The relevant domain checklists remain available through progressive-disclosure references inside the skill.
+The former architecture entrypoint is now `$komdosh-architect:komdosh-design`. Replace old prompts pointing to the `architecture` skill. Architecture references remain available during planning. Acceptance and delivery are now stages with accountable agents. Once the plugin is active, remove any superseded project-local orchestration skill and planner/QA definitions from that project.
 
-## Repository layout
+## Validate changes
 
-```text
-.
-├── .agents/plugins/marketplace.json
-├── plugins/komdosh-architect/
-│   ├── .codex-plugin/plugin.json
-│   └── skills/architecture/
-│       ├── SKILL.md
-│       ├── agents/openai.yaml
-│       └── references/
-└── scripts/validate_marketplace.py
-```
-
-## Validate
-
-```bash
-python3 scripts/validate_marketplace.py
-python3 /path/to/plugin-creator/scripts/validate_plugin.py plugins/komdosh-architect
-python3 /path/to/skill-creator/scripts/quick_validate.py plugins/komdosh-architect/skills/architecture
-git diff --check
-```
-
-The repository validator checks marketplace policy, manifest identity and metadata, skill discovery, local references, namespaced invocations, and stale plugin directories.
+Run `python3 scripts/validate_marketplace.py` (Python 3.11+) and `git diff --check`. Exercise the installed workflow from a fresh workspace using a disposable task, and verify an observable result independently of the workers. Roles and their routing are in [the orchestrator](plugins/komdosh-architect/skills/komdosh-orchestrate/SKILL.md).

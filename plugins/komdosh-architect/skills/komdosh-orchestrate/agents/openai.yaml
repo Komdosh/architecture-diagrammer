@@ -1,0 +1,4 @@
+interface:
+  display_name: "Komdosh Orchestrator"
+  short_description: "Delegate implementation and verify the integrated result."
+  default_prompt: "Use $komdosh-architect:komdosh-orchestrate to fully autonomously implement my task."

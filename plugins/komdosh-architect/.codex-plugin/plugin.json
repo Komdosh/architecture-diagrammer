@@ -1,25 +1,25 @@
 {
   "name": "komdosh-architect",
-  "version": "1.0.0",
-  "description": "Evidence-driven software architecture design, review, visualization, acceptance, and delivery handoff in one compact plugin.",
+  "version": "2.0.0",
+  "description": "A Codex development team for planning, implementation, independent QA and delivery.",
   "author": {
     "name": "Architecture Tools"
   },
   "homepage": "https://github.com/Komdosh/komdosh-architect",
   "repository": "https://github.com/Komdosh/komdosh-architect",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "keywords": [
+    "subagents",
+    "development",
+    "orchestration",
     "architecture",
-    "system-design",
-    "architecture-review",
-    "adr",
-    "diagrams"
+    "acceptance-testing"
   ],
   "skills": "./skills/",
   "interface": {
     "displayName": "Komdosh Architect",
-    "shortDescription": "Designs and reviews evidence-backed software architecture.",
-    "longDescription": "Komdosh Architect handles architecture discovery, design, review, diagrams, stakeholder acceptance, and delivery handoff without forcing a fixed stage sequence or loading unrelated guidance.",
+    "shortDescription": "Run development tasks with a planner, workers and independent QA.",
+    "longDescription": "The main Codex chat coordinates a dependency-aware plan, parallel developers, acceptance checks and authorized delivery. Workspace instructions supply project-specific checks and release policy.",
     "developerName": "Architecture Tools",
     "category": "Developer Tools",
     "capabilities": [
@@ -28,9 +28,8 @@
       "Interactive"
     ],
     "defaultPrompt": [
-      "Use $komdosh-architect:architecture to review this system and lead with concrete blockers.",
-      "Use $komdosh-architect:architecture to design the smallest architecture needed for this change.",
-      "Use $komdosh-architect:architecture to turn this accepted design into a delivery-ready handoff."
+      "Use $komdosh-architect:komdosh-orchestrate to fully autonomously implement the following task.",
+      "Use $komdosh-architect:komdosh-design to review service boundaries and identify affected consumers."
     ],
     "brandColor": "#2563EB"
   }
