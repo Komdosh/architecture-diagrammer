@@ -19,6 +19,6 @@ Map each material control to a requirement, threat, trust crossing, or complianc
 - For material risks, name the mitigation, validation signal or spike, owner, deadline or trigger, fallback, residual risk, and revisit condition.
 - Treat assumptions as risks when their failure would invalidate a boundary, capacity estimate, control, rollout, or business outcome.
 - Record accepted risk only with an explicit decision owner and consequence. “Known” is not the same as accepted.
-- Give one readiness result: `Go`, `Conditional go`, or `No-go`, followed by the exact blockers or conditions.
+- When asked for a readiness decision, report `Go`, `Conditional go`, or `No-go` and give the exact blockers or conditions.
 
 Do not claim security, compliance, or production readiness when essential evidence or ownership is absent.

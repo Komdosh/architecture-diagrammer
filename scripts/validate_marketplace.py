@@ -11,23 +11,29 @@ from pathlib import Path
 from typing import Any
 
 
+try:
+    import yaml
+except ImportError:
+    sys.exit("Marketplace validation needs PyYAML. See 'Validate changes' in README.md.")
+
+
 ROOT = Path(__file__).resolve().parents[1]
 MARKETPLACE_PATH = ROOT / ".agents/plugins/marketplace.json"
 PLUGIN_NAME_RE = re.compile(r"^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$")
 SKILL_NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+# Numeric prerelease identifiers follow the same leading-zero rule as the core.
+PRERELEASE_ID = r"(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
 SEMVER_RE = re.compile(
-    r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
-    r"(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
-    r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$"
+    r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
+    rf"(?:-{PRERELEASE_ID}(?:\.{PRERELEASE_ID})*)?"
+    r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
 )
 FRONTMATTER_RE = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
-FRONTMATTER_NAME_RE = re.compile(r"(?m)^name:\s*([A-Za-z0-9_-]+)\s*$")
-FRONTMATTER_DESCRIPTION_RE = re.compile(r"(?m)^description:\s*(.+?)\s*$")
-SKILL_REF_RE = re.compile(r"\$([a-z0-9-]+):([a-z0-9-]+)")
-LOCAL_MD_LINK_RE = re.compile(r"\[[^\]]+\]\((?!https?://|#)([^)]+\.md)\)")
+SKILL_REF_RE = re.compile(r"\$([A-Za-z0-9_.-]+):([a-z0-9-]+)")
+LOCAL_LINK_RE = re.compile(r"\[[^\]\n]+\]\(([^()\s]+)\)")
 ROLE_LINK_RE = re.compile(r"\[([^\]]+)\]\((roles/[^)]+)\)")
-ALLOWED_INSTALLATION = {"NOT_AVAILABLE", "AVAILABLE", "INSTALLED_BY_DEFAULT"}
-ALLOWED_AUTHENTICATION = {"ON_INSTALL", "ON_USE"}
+ALLOWED_INSTALLATION = ("NOT_AVAILABLE", "AVAILABLE", "INSTALLED_BY_DEFAULT")
+ALLOWED_AUTHENTICATION = ("ON_INSTALL", "ON_USE")
 
 
 def load_json(path: Path, errors: list[str]) -> Any:
@@ -53,12 +59,50 @@ def require_text(container: dict[str, Any], key: str, label: str, errors: list[s
     return ""
 
 
-def validate_local_markdown_links(path: Path, errors: list[str]) -> None:
-    text = path.read_text(errors="ignore")
-    for target in LOCAL_MD_LINK_RE.findall(text):
-        clean_target = target.split("#", 1)[0]
-        if clean_target and not (path.parent / clean_target).resolve().is_file():
+def validate_local_links(path: Path, boundary: Path, errors: list[str]) -> set[Path]:
+    links = set()
+    for target in LOCAL_LINK_RE.findall(path.read_text()):
+        relative = target.partition("#")[0]
+        if not relative or re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:", relative):
+            continue
+        resolved = (path.parent / relative).resolve()
+        if Path(relative).is_absolute() or not resolved.is_relative_to(boundary):
+            errors.append(f"{path.relative_to(ROOT)} links outside its package: {target}")
+        elif not (resolved.is_file() or (boundary == ROOT and resolved.is_dir())):
             errors.append(f"{path.relative_to(ROOT)} links to missing {target}")
+        else:
+            links.add(resolved)
+    return links
+
+
+class MetadataLoader(yaml.SafeLoader):
+    def construct_mapping(self, node, deep=False):
+        result = super().construct_mapping(node, deep=deep)
+        if len(result) != len(node.value):
+            raise yaml.YAMLError(f"duplicate mapping key near line {node.start_mark.line + 1}")
+        return result
+
+
+def yaml_mapping(text: str, label: str, errors: list[str]) -> dict[str, Any]:
+    try:
+        return mapping(yaml.load(text, Loader=MetadataLoader), label, errors)
+    except yaml.YAMLError as exc:
+        errors.append(f"{label} is not valid YAML: {exc}")
+        return {}
+
+
+def validate_discovery(path: Path, reference: str, errors: list[str]) -> None:
+    label = str(path.relative_to(ROOT))
+    if not path.is_file():
+        errors.append(f"Missing {label}")
+        return
+    metadata = yaml_mapping(path.read_text(), label, errors)
+    interface = mapping(metadata.get("interface"), f"{label}.interface", errors)
+    for field in ("display_name", "short_description"):
+        require_text(interface, field, label, errors)
+    prompt = require_text(interface, "default_prompt", label, errors)
+    if reference not in [f"{plugin}:{skill}" for plugin, skill in SKILL_REF_RE.findall(prompt)]:
+        errors.append(f"{label}.default_prompt must reference ${reference}")
 
 
 def collect_skills(plugin_name: str, plugin_dir: Path, errors: list[str]) -> set[str]:
@@ -74,13 +118,12 @@ def collect_skills(plugin_name: str, plugin_dir: Path, errors: list[str]) -> set
         if not match:
             errors.append(f"{path.relative_to(ROOT)} is missing YAML frontmatter")
             continue
-        frontmatter = match.group(1)
-        name_match = FRONTMATTER_NAME_RE.search(frontmatter)
-        description_match = FRONTMATTER_DESCRIPTION_RE.search(frontmatter)
-        if not name_match:
-            errors.append(f"{path.relative_to(ROOT)} frontmatter is missing name")
+        label = str(path.relative_to(ROOT))
+        frontmatter = yaml_mapping(match.group(1), label, errors)
+        name = require_text(frontmatter, "name", label, errors)
+        require_text(frontmatter, "description", label, errors)
+        if not name:
             continue
-        name = name_match.group(1)
         if not SKILL_NAME_RE.fullmatch(name):
             errors.append(f"{path.relative_to(ROOT)} has invalid skill name {name}")
         if path.parent.name != name:
@@ -88,13 +131,10 @@ def collect_skills(plugin_name: str, plugin_dir: Path, errors: list[str]) -> set
         if name in names:
             errors.append(f"{plugin_name} has duplicate skill name {name}")
         names.add(name)
-        if not description_match or not description_match.group(1).strip():
-            errors.append(f"{path.relative_to(ROOT)} frontmatter is missing description")
-        if not (path.parent / "agents/openai.yaml").is_file():
-            errors.append(f"{path.parent.relative_to(ROOT)} is missing agents/openai.yaml")
-        validate_local_markdown_links(path, errors)
-        for reference in sorted((path.parent / "references").glob("*.md")):
-            validate_local_markdown_links(reference, errors)
+        validate_discovery(path.parent / "agents/openai.yaml", f"{plugin_name}:{name}", errors)
+        validate_local_links(path, plugin_dir, errors)
+        for reference in sorted((path.parent / "references").rglob("*.md")):
+            validate_local_links(reference, plugin_dir, errors)
     return names
 
 
@@ -165,6 +205,7 @@ def validate_marketplace(errors: list[str]) -> tuple[list[str], set[str]]:
             continue
         if not PLUGIN_NAME_RE.fullmatch(name):
             errors.append(f"marketplace plugin #{index} has invalid name {name}")
+            continue
         if name in plugin_names:
             errors.append(f"marketplace has duplicate plugin name {name}")
         plugin_names.append(name)
@@ -192,7 +233,7 @@ def validate_marketplace(errors: list[str]) -> tuple[list[str], set[str]]:
 
     plugin_dirs = {
         path.name
-        for path in (ROOT / "plugins").iterdir()
+        for path in (ROOT / "plugins").glob("*")
         if path.is_dir() and any(child.is_file() for child in path.rglob("*"))
     }
     for stale in sorted(plugin_dirs.difference(plugin_names)):
@@ -215,9 +256,11 @@ def validate_namespaced_refs(known_refs: set[str], errors: list[str]) -> None:
 
 
 def validate_readme(plugin_names: list[str], known_refs: set[str], errors: list[str]) -> None:
-    readme = (ROOT / "README.md").read_text(errors="ignore")
+    path = ROOT / "README.md"
+    links = validate_local_links(path, ROOT, errors)
+    readme = path.read_text()
     for name in plugin_names:
-        if f"plugins/{name}" not in readme:
+        if ROOT / "plugins" / name not in links:
             errors.append(f"README.md does not link to plugins/{name}")
     for ref in known_refs:
         if f"${ref}" not in readme:
@@ -248,20 +291,25 @@ def validate_roles(errors: list[str]) -> None:
             errors.append(f"{path.name}: role name must match filename")
         for field in ("description", "developer_instructions"):
             require_text(config, field, role, errors)
+        if "model" in config:
+            require_text(config, "model", role, errors)
 
 
 def main() -> int:
     errors: list[str] = []
-    plugin_names, known_refs = validate_marketplace(errors)
-    validate_namespaced_refs(known_refs, errors)
-    validate_readme(plugin_names, known_refs, errors)
-    validate_roles(errors)
+    try:
+        plugin_names, known_refs = validate_marketplace(errors)
+        validate_namespaced_refs(known_refs, errors)
+        validate_readme(plugin_names, known_refs, errors)
+        validate_roles(errors)
+    except (OSError, UnicodeError) as exc:
+        errors.append(str(exc))
     if errors:
         print("Marketplace validation failed:")
         for error in errors:
             print(f"- {error}")
         return 1
-    print(f"Marketplace validation passed: {len(plugin_names)} plugin, {len(known_refs)} skill.")
+    print(f"Marketplace validation passed: {len(plugin_names)} plugin, {len(known_refs)} skills.")
     return 0
 
 

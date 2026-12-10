@@ -113,6 +113,19 @@ class SessionClaimTests(unittest.TestCase):
         self.assertEqual(self.request("old", "release", "task:A").returncode, 3)
         self.assertEqual(self.owners(), {"task:a": "new", "dev:app": "new"})
 
+    def test_blank_transfer_provenance_preserves_registry(self):
+        for existing in (False, True):
+            with self.subTest(existing=existing):
+                if existing:
+                    self.assertEqual(self.request("one", "claim", "task:A").returncode, 0)
+                before = self.owners()
+                result = self.request("two", "transfer", "--from-owner", "   ", "task:A")
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertEqual(self.registry.exists(), existing)
+                self.assertEqual(self.owners(), before)
+
     def test_missing_identity_is_not_an_owner(self):
-        self.assertNotEqual(self.request("", "claim", "task:A").returncode, 0)
+        for owner in ("", "   "):
+            with self.subTest(owner=owner):
+                self.assertEqual(self.request(owner, "claim", "task:A").returncode, 1)
         self.assertFalse(self.registry.exists())

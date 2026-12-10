@@ -38,6 +38,29 @@ class InstallerTests(unittest.TestCase):
         self.run_installer(succeeds=False)
         self.assertFalse(self.targets.exists())
 
+    def test_invalid_packaged_role_never_reaches_workspace(self):
+        source = self.sources / "komdosh-tester.toml"
+        with_wrong_model = source.read_text() + "\nmodel = 11\n"
+        for invalid in (with_wrong_model, 'name = "unterminated', 'name = "other"',
+                        'name = "komdosh-tester"\ndescription = "tester"'):
+            with self.subTest(invalid=invalid):
+                source.write_text(invalid)
+                self.run_installer(succeeds=False)
+                self.assertFalse(self.targets.exists())
+
+    def test_alias_uses_parsed_name_and_preserves_role_fields(self):
+        source = self.sources / "komdosh-tester.toml"
+        source.write_text("# Previous name = \"komdosh-tester\"\n" +
+                          source.read_text().replace('name = "komdosh-tester"', "name='komdosh-tester'"))
+        self.targets.mkdir(parents=True)
+        alias = self.targets / "komdosh-qa.toml"
+        body = b'name = "komdosh-qa"\n'
+        alias.write_bytes(b"# Managed by komdosh-architect. Original body sha256: " +
+                          hashlib.sha256(body).hexdigest().encode() + b"\n" + body)
+        self.run_installer()
+        self.assertEqual(tomllib.loads(alias.read_text()),
+                         {**tomllib.loads(source.read_text()), "name": "komdosh-qa"})
+
     def test_empty_bundle_preserves_workspace(self):
         shutil.rmtree(self.sources)
         self.run_installer(succeeds=False)

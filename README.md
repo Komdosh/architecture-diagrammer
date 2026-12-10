@@ -11,7 +11,7 @@ codex plugin add komdosh-architect@komdosh-architect
 
 For an existing Git marketplace, run `codex plugin marketplace upgrade komdosh-architect` and `codex plugin add komdosh-architect@komdosh-architect`. Open a fresh Codex chat in the target workspace.
 
-The plugin packages the role instructions with the skill. It can delegate through built-in agents immediately. To expose the named agent types to other workflows in a trusted project, run the bundled installer from the installed plugin (or use the same path under the plugin in this checkout). Rerun it after an upgrade. Add `--check` to detect missing or stale roles without writing. Open a new chat after installing or refreshing native roles. It writes regular TOML files, refreshes unmodified managed definitions and reports conflicts with local edits.
+The plugin packages the role instructions with the skill. It can delegate through built-in agents immediately. To expose the named agent types to other workflows in a trusted project, run the bundled installer from the installed plugin directory (in a source checkout, first run `cd plugins/komdosh-architect`). Use Python 3.11+ or Python 3.9–3.10 with `tomli` installed in its virtual environment. Rerun it after an upgrade. Add `--check` to detect missing or stale roles without writing. Open a new chat after installing or refreshing native roles. It writes regular TOML files, refreshes unmodified managed definitions and reports conflicts with local edits.
 
 ```sh
 python3 skills/komdosh-orchestrate/scripts/install_roles.py /path/to/workspace
@@ -63,4 +63,15 @@ The former architecture entrypoint is now `$komdosh-architect:komdosh-design`. R
 
 ## Validate changes
 
-Run `python3 scripts/validate_marketplace.py` (Python 3.11+), `python3 -B -m unittest discover -s tests` and `git diff --check`. Exercise the installed workflow from a fresh workspace using a disposable task, and verify an observable result independently of the workers. Roles and their routing are in [the orchestrator](plugins/komdosh-architect/skills/komdosh-orchestrate/SKILL.md).
+The repository validator uses Python 3.11+ and PyYAML to parse the same metadata shipped to Codex. From the repository root, run the checks in a temporary virtual environment.
+
+```sh
+validation_env="$(mktemp -d)"
+python3 -m venv "$validation_env"
+"$validation_env/bin/python" -m pip install 'PyYAML>=6,<7'
+"$validation_env/bin/python" scripts/validate_marketplace.py
+"$validation_env/bin/python" -B -m unittest discover -s tests
+git diff --check
+```
+
+Exercise the installed workflow from a fresh workspace using a disposable task, and verify an observable result independently of the workers. Roles and their routing are in [the orchestrator](plugins/komdosh-architect/skills/komdosh-orchestrate/SKILL.md).
