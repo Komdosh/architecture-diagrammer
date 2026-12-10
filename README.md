@@ -34,6 +34,12 @@ Explicit invocation works too. Use `$komdosh-architect:komdosh-orchestrate` for 
 
 QA sends a defect to its implementing owner and a missing requirement back to planning. A changed revision invalidates affected checks. The main chat reports completion after the required evidence exists. These transitions are instructions executed by Codex in the active thread. For a resumed run the orchestrator reconciles current state before retrying an external action.
 
+## Run multiple tasks
+
+Open one chat per issue and give each the same implementation command with a different issue key. Each root claims its issue and develops in its own worktree per repository. Two tasks may change the same repository at once. Their branches can still have merge conflicts. Agents recheck the integration base and affected tests when landing changes. Shared devices, fixtures and deployment targets can require a short wait even when development is independent.
+
+Configure a common local registry path in the umbrella AGENTS.md when using several repositories or clones. The [coordination guide](plugins/komdosh-architect/skills/komdosh-orchestrate/references/parallel-sessions.md) covers duplicate tasks, resource keys, inspecting active claims and resuming an interrupted chat. Coordination applies to sessions using that registry. Start fresh chats after upgrading; existing sessions need the same workflow before they can participate.
+
 ## Adapt to a workspace
 
 In the project's AGENTS.md route direct `fully autonomously implement <task>` requests to `$komdosh-architect:komdosh-orchestrate` and explicitly request delegation. Link local issue sources, verification commands, approval rules and release procedures there. To extend the graph, specify when the stage runs, its owner, the evidence it produces and what happens on failure. For example, after candidate QA a release agent can wait for CI on the accepted SHA and return the deployed digest for live QA. Quoting the trigger in a setup or review request does not start a development run.

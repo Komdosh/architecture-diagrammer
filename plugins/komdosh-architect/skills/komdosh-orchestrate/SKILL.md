@@ -7,6 +7,8 @@ description: Coordinate a development task through planning, parallel implementa
 
 The main chat owns the goal, dependencies and final verdict. A quoted example, review, setup or planning-only request does not start implementation. Carry the original scope, constraints, authority and workspace instructions into each assignment.
 
+Before planning, follow [parallel session coordination](references/parallel-sessions.md): claim the task in the shared registry. Before dispatching writers, allocate a task-owned worktree per repository. The root handles shared resource claims, including delivery and release, throughout the run.
+
 ## Delegate a stage
 
 Use native Codex subagents. Use the registered role when it is available and current. If a managed installation may be stale, run the [bundled installer](scripts/install_roles.py) with `--check <workspace>` against the registering workspace. Honor explicit project role overrides. For a missing, stale or unloadable packaged role, read its linked TOML and pass the full developer_instructions to a built-in subagent (default for planning, QA or delivery, worker for implementation). Name the assignment after the role and report the fallback if it affects the requested verification. If the task requires a native type, report a launch failure directly. This works in the current chat without changing configuration. If delegation is unavailable, surface the limitation before claiming independent QA.
