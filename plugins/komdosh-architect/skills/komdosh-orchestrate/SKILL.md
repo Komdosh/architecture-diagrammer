@@ -27,6 +27,6 @@ Use native Codex subagents. Use the registered role when it is available and cur
 
 ## Workspace extensions
 
-When review reporting is requested, the reviewer owns one summary per destination. If an MR is created later within scope, give its verified identity to the reviewer at that point. Where only the root can post, it publishes the reviewer's prepared text as the sole writer for that destination. Carry outstanding reports through delivery and reconcile their links at close, including any destination that is unavailable.
+When review reporting is requested, assign one writer per destination. For a task spanning several MRs, one reviewer consolidates their findings on the issue and each MR receives its own review. If an MR is created later within scope, give its verified identity to the reviewer at that point. Where only the root can post, it publishes the reviewer's prepared text as the sole writer for that destination. Carry outstanding reports through delivery and reconcile their links at close, including any destination that is unavailable.
 
 Read a project workflow linked by AGENTS.md at its corresponding stage. A project may choose another specialist, set concurrency, supply verification commands or insert a stage with an entry condition, owner, required evidence and destination on failure. Keep the project's sources and approval rules in its workspace.
