@@ -29,12 +29,17 @@ Explicit invocation works too. Use `$komdosh-architect:komdosh-orchestrate` for 
 
 | Stage | Owner | Output the next stage consumes |
 | --- | --- | --- |
+| Investigate a bug when its trigger or owner is unclear | komdosh-investigator | Baseline, reproduction steps, expected and actual behavior, logs or remaining uncertainty |
 | Plan | komdosh-planner | Criteria, sources, dependencies, write scopes and checks |
-| Implement | komdosh-implementer (backend specialist available) | Integrated changes, candidate revisions and check results |
+| Implement | komdosh-implementer, with a backend specialist available | Changes and checks for the assigned mobile, frontend, service or other domain |
 | Test | komdosh-tester | Independent verdict per criterion, with the verified revision and evidence |
 | Deploy when requested or covered by project policy | komdosh-deployer | Final revision, CI and release evidence returned to the tester |
 
 For a single change with a known owner and check, the orchestrator can plan inline and assign one implementer. Use the dedicated planner for discovery or dependencies. Add `komdosh-reviewer` for a requested review or a concrete risk the planned tests leave open, such as an older client consuming a changed contract. An existing project review can cover that step. The tester gives the final verdict on every completed task.
+
+The orchestrator calls the investigator before planning when reproducing a bug would change the next decision. An existing reliable reproducer goes straight to the implementer and tester. For a change spanning a mobile app and a web client, two instances of the general implementer can work in parallel if they have separate write scopes and an agreed contract.
+
+When the user or workspace requests review reporting, the reviewer posts the acceptance impact to the linked issue and the technical findings to each existing merge request. Reports name the reviewed revision and are updated after a re-review. A task with a single reporting destination uses that destination.
 
 The tester sends a defect to its implementer and a missing requirement to the planner. Before the main chat reports completion, the tester verifies the final commit and the actual results of the required checks, including results collected after an early source review. The same completion rule applies to a local-only task. When delivery is authorized, the deployer returns its evidence to the tester. A changed revision goes back for verification of the affected checks. These transitions run in the active Codex thread.
 
