@@ -1,6 +1,6 @@
 {
   "name": "komdosh-architect",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "description": "A Codex development team for planning, implementation, independent QA and delivery.",
   "author": {
     "name": "Architecture Tools"
@@ -18,7 +18,7 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Komdosh Architect",
-    "shortDescription": "Run development tasks with a planner, workers and independent QA.",
+    "shortDescription": "Coordinate a planner, implementer, tester and deployer.",
     "longDescription": "The main Codex chat coordinates a dependency-aware plan, parallel developers, acceptance checks and authorized delivery. Workspace instructions supply project-specific checks and release policy.",
     "developerName": "Architecture Tools",
     "category": "Developer Tools",

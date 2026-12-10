@@ -1,9 +1,11 @@
 """Exercise the shipped role installer in disposable copies of a plugin and workspace."""
 from pathlib import Path
+import hashlib
 import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 
 
@@ -58,6 +60,23 @@ class InstallerTests(unittest.TestCase):
         self.run_installer("--check")
         self.assertEqual(installed.read_bytes().split(b"\n", 1)[1], source.read_bytes())
 
+    def test_existing_role_names_follow_current_roles_on_upgrade(self):
+        self.run_installer()
+        aliases = {"komdosh-qa": "komdosh-tester", "komdosh-delivery": "komdosh-deployer"}
+        for old in aliases:
+            target = self.targets / f"{old}.toml"
+            self.assertFalse(target.exists())
+            body = f'name = "{old}"\ndeveloper_instructions = "old"\n'.encode()
+            target.write_bytes(b"# Managed by komdosh-architect. Original body sha256: " +
+                               hashlib.sha256(body).hexdigest().encode() + b"\n" + body)
+        self.run_installer("--check", succeeds=False)
+        self.run_installer()
+        self.run_installer("--check")
+        for old, new in aliases.items():
+            alias = tomllib.loads((self.targets / f"{old}.toml").read_text())
+            role = tomllib.loads((self.targets / f"{new}.toml").read_text())
+            self.assertEqual(alias, {**role, "name": old})
+
     def test_local_edit_blocks_entire_update(self):
         self.run_installer()
         first = self.targets / "komdosh-backend-implementer.toml"
@@ -80,6 +99,21 @@ class InstallerTests(unittest.TestCase):
         self.run_installer()
         self.assertFalse(target.is_symlink())
         self.assertEqual(target.read_bytes().split(b"\n", 1)[1], source.read_bytes())
+
+    def test_existing_source_alias_survives_rename_and_custom_alias_is_preserved(self):
+        checkout = self.root.parent / "checkout/plugins/komdosh-architect"
+        shutil.copytree(self.plugin, checkout)
+        self.targets.mkdir(parents=True)
+        alias = self.targets / "komdosh-qa.toml"
+        alias.symlink_to(checkout / SKILL / "roles" / alias.name)
+        custom = self.targets / "komdosh-delivery.toml"
+        custom.write_text("# local override\n")
+        self.run_installer()
+        self.run_installer("--check")
+        self.assertFalse(alias.is_symlink())
+        self.assertEqual(tomllib.loads(alias.read_text())["developer_instructions"],
+                         tomllib.loads((self.targets / "komdosh-tester.toml").read_text())["developer_instructions"])
+        self.assertEqual(custom.read_text(), "# local override\n")
 
     def test_unrelated_link_preserved(self):
         self.targets.mkdir(parents=True)

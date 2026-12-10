@@ -15,7 +15,15 @@ Use the canonical tracker key for both issue URLs and issue titles (qualify by t
 
 ## Isolate writes and tests
 
-For a Git project, create a task-owned worktree for each affected repository from the verified base before editing. Reuse a worktree already assigned exclusively to this task (including an App Worktree chat). Use unique task branches or detached worktrees with the project's delivery procedure. Keep the canonical checkout available to the user. Use workspace instructions for checkout placement and any required registration. Record the canonical repo, worktree path, base and candidate in the chat and give each worker and QA its exact working directory. Reopen the same worktrees on resume. If requested changes depend on uncommitted input in the primary checkout, carry only the authorized changes into the task worktree and verify that baseline. Preserve unrelated edits and retained candidates, including when a task stops awaiting approval.
+When working in an existing checkout (including “in this folder” and App Worktree chats), claim it before the first mutation, including a branch switch or branch creation. If the checkout is known at intake, claim task and checkout together:
+
+```sh
+python3 "$helper" --registry "$registry" claim "task:$issue" --checkout "$checkout"
+```
+
+Wait for this command to succeed before issuing a Git mutation or dispatching a writer. Each `--checkout` resolves a directory to its physical Git worktree root. Linked worktrees have distinct keys. Repeat the option to claim several known checkouts atomically. On conflict, continue independent work in a separate worktree when the request allows it, or wait for the requested checkout. After acquiring it, recheck branch, HEAD and status before proceeding.
+
+Otherwise create a task-owned worktree at a fresh path from the verified base following workspace placement and registration rules. Claim the new checkout before editing or switching branches in it. Record the canonical repo, worktree path, base and candidate for workers and tester. Reuse the same worktrees on resume. If the task depends on uncommitted input from another checkout, carry only the authorized changes into the worktree and verify that baseline. Preserve unrelated edits and retained candidates.
 
 Use separate test ports, databases, fixtures, output directories and device slots when needed. For an unavoidable shared mutable resource, claim its canonical key across all participating tasks for the duration of its use. For other version-control systems, use their workspace-native isolation. For shared files that cannot be isolated, hold the agreed write claim through editing and QA (default `files:workspace`). Git worktrees isolate files and indexes; they share refs, stashes and remote targets. Keep branch and worktree cleanup scoped to the task.
 
@@ -29,7 +37,7 @@ Release resource keys once their operations and checks finish. Release the task 
 
 ```sh
 python3 "$helper" --registry "$registry" release "$resource_key"
-python3 "$helper" --registry "$registry" release "task:$issue"
+python3 "$helper" --registry "$registry" release "task:$issue" --checkout "$checkout"
 ```
 
 Claims survive process exits. Time alone cannot establish that the owner stopped. Resume the original chat when available. For an explicit handoff, first confirm the old root and any outstanding workers or delivery jobs have stopped or handed over. Inspect their worktrees and external state. In the new root, run `transfer --from-owner OLD_ID KEY...` against the same registry for the relevant keys. Transfer checks the previous owner atomically. Keep local claims off network filesystems; coordination across machines requires a shared tracker or forge-side coordinator and target-side controls.

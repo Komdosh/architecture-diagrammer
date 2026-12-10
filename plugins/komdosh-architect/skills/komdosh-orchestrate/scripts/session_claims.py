@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import subprocess
 import sys
 import time
 from contextlib import closing
@@ -14,10 +15,27 @@ class Conflict(Exception):
     """One or more requested keys are held by a different session."""
 
 
+def checkout_key(directory):
+    result = subprocess.run(["git", "-C", directory, "rev-parse", "--show-toplevel"],
+                            capture_output=True)
+    if result.returncode:
+        raise ValueError(f"Cannot resolve checkout {directory}: {os.fsdecode(result.stderr).strip()}")
+    root = Path(os.fsdecode(result.stdout).removesuffix("\n")).resolve(strict=True)
+    return f"checkout:{os.path.normcase(root)}"
+
+
+def normalize_key(key):
+    scope, _, value = key.lstrip().partition(":")
+    if scope.casefold() == "checkout":
+        # Two worktree paths may differ only by case on a case-sensitive filesystem.
+        return "checkout:" + value
+    return key.strip().casefold()
+
+
 def coordinate(registry, action, keys, owner, previous=None):
     if not registry.is_absolute():
         raise ValueError("The registry path must be absolute and shared by all sessions.")
-    keys = sorted({key.strip().casefold() for key in keys})
+    keys = sorted({normalize_key(key) for key in keys})
     if any(not key or ":" not in key or not all(key.split(":", 1)) for key in keys):
         raise ValueError("Use scoped keys such as task:issue-123 or resource:name.")
     if action != "status" and (not keys or not owner):
@@ -75,12 +93,15 @@ def main():
     actions = parser.add_subparsers(dest="action", required=True)
     for name in ("claim", "release", "status", "transfer"):
         sub = actions.add_parser(name)
-        sub.add_argument("keys", nargs="*" if name == "status" else "+")
+        sub.add_argument("keys", nargs="*")
+        sub.add_argument("--checkout", type=Path, action="append", default=[], metavar="DIR",
+                         help="include the Git worktree containing DIR (repeatable)")
         if name == "transfer":
             sub.add_argument("--from-owner", required=True)
     args = parser.parse_args()
     try:
-        result = coordinate(args.registry, args.action, args.keys, args.owner,
+        keys = args.keys + [checkout_key(directory) for directory in args.checkout]
+        result = coordinate(args.registry, args.action, keys, args.owner,
                             getattr(args, "from_owner", None))
     except Conflict as exc:
         print(f"Claim conflict: {exc}", file=sys.stderr)

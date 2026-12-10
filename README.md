@@ -17,6 +17,8 @@ The plugin packages the role instructions with the skill. It can delegate throug
 python3 skills/komdosh-orchestrate/scripts/install_roles.py /path/to/workspace
 ```
 
+In workspaces upgraded from 2.2, the installer also refreshes the previously registered `komdosh-qa` and `komdosh-delivery` names as compatibility aliases for tester and deployer. New workspaces receive the current names.
+
 ## Use
 
 ```text
@@ -28,15 +30,15 @@ Explicit invocation works too. Use `$komdosh-architect:komdosh-orchestrate` for 
 | Stage | Owner | Output the next stage consumes |
 | --- | --- | --- |
 | Plan | komdosh-planner | Criteria, sources, dependencies, write scopes and checks |
-| Implement | komdosh-implementer or komdosh-backend-implementer | Integrated changes and candidate revisions |
-| Accept | komdosh-qa | Evidence by criterion, failed scenarios and pending live checks |
-| Deliver when requested or covered by project policy | komdosh-delivery | Verified revisions, CI and release evidence for final QA |
+| Implement | komdosh-implementer (backend specialist available) | Integrated changes, candidate revisions and check results |
+| Test | komdosh-tester | Independent verdict per criterion, with the verified revision and evidence |
+| Deploy when requested or covered by project policy | komdosh-deployer | Final revision, CI and release evidence returned to the tester |
 
-QA sends a defect to its implementing owner and a missing requirement back to planning. A changed revision invalidates affected checks. The main chat reports completion after the required evidence exists. These transitions are instructions executed by Codex in the active thread. For a resumed run the orchestrator reconciles current state before retrying an external action.
+The tester sends a defect to its implementer and a missing requirement to the planner. Before the main chat reports completion, the tester verifies the final commit and the actual results of the required checks, including results collected after an early source review. The same completion rule applies to a local-only task. When delivery is authorized, the deployer returns its evidence to the tester. A changed revision goes back for verification of the affected checks. These transitions run in the active Codex thread.
 
 ## Run multiple tasks
 
-Open one chat per issue and give each the same implementation command with a different issue key. Each root claims its issue and develops in its own worktree per repository. Two tasks may change the same repository at once. Their branches can still have merge conflicts. Agents recheck the integration base and affected tests when landing changes. Shared devices, fixtures and deployment targets can require a short wait even when development is independent.
+Open one chat per issue. Each root claims its issue and uses a separate worktree per repository by default. If you request an existing checkout, the chat claims its physical path before switching branches and holds it through final verification. Other participating sessions can use different worktrees in parallel. Their branches can still have merge conflicts. Agents recheck the integration base and affected tests when landing changes. Shared devices, fixtures and deployment targets can require a short wait even when development is independent.
 
 Configure a common local registry path in the umbrella AGENTS.md when using several repositories or clones. The [coordination guide](plugins/komdosh-architect/skills/komdosh-orchestrate/references/parallel-sessions.md) covers duplicate tasks, resource keys, inspecting active claims and resuming an interrupted chat. Coordination applies to sessions using that registry. Start fresh chats after upgrading; existing sessions need the same workflow before they can participate.
 

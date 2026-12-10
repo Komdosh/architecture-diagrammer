@@ -55,6 +55,42 @@ class SessionClaimTests(unittest.TestCase):
         self.assertEqual(self.request("other", "release", "task:Issue-1").returncode, 3)
         self.assertEqual(self.owners(), {"task:issue-1": winner})
 
+    def test_checkout_is_claimed_before_switch_and_linked_worktrees_are_independent(self):
+        root = self.registry.parent.parent
+        checkout = root / "Project A"
+        linked = root / "linked"
+        alias = root / "alias"
+        subprocess.run(["git", "init", "-q", "-b", "main", checkout], check=True)
+        git = ["git", "-C", checkout]
+        subprocess.run([*git, "-c", "user.name=Test", "-c", "user.email=test@example.com",
+                        "-c", "commit.gpgSign=false", "commit", "-qm", "base", "--allow-empty"], check=True)
+        subprocess.run([*git, "worktree", "add", "-q", "--detach", linked], check=True)
+        alias.symlink_to(checkout, target_is_directory=True)
+        (checkout / "subdir").mkdir()
+
+        first = self.request("one", "claim", "task:A", "--checkout", checkout)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        # A caller following the orchestration gate switches only after acquisition.
+        guarded_switch = ["sh", "-c",
+                          '"$1" "$2" --registry "$3" --owner two claim task:B --checkout "$4"'
+                          ' && git -C "$4" switch -qc task-b', "switch-after-claim",
+                          sys.executable, SCRIPT, self.registry, alias / "subdir"]
+        second = subprocess.run(guarded_switch, capture_output=True, text=True)
+        self.assertEqual(second.returncode, 3, second.stderr)
+        self.assertNotIn("task:b", self.owners())
+        self.assertEqual(subprocess.check_output([*git, "branch", "--show-current"], text=True).strip(), "main")
+        independent = self.request("two", "claim", "task:B", "--checkout", linked)
+        self.assertEqual(independent.returncode, 0, independent.stderr)
+        self.assertEqual(self.request("one", "release", "--checkout", alias).returncode, 0)
+        switched = subprocess.run(guarded_switch, capture_output=True, text=True)
+        self.assertEqual(switched.returncode, 0, switched.stderr)
+        self.assertEqual(subprocess.check_output([*git, "branch", "--show-current"], text=True).strip(), "task-b")
+
+    def test_invalid_checkout_cannot_claim_the_task(self):
+        result = self.request("one", "claim", "task:A", "--checkout", self.registry)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(self.owners(), {})
+
     def test_shared_delivery_claim_is_all_or_nothing(self):
         self.request("one", "claim", "task:A", "dev:app")
         self.request("two", "claim", "task:B")

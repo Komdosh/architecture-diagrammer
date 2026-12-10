@@ -9,6 +9,7 @@ from tempfile import NamedTemporaryFile
 
 ROLES = Path(__file__).resolve().parents[1] / "roles"
 MARKER = b"# Managed by komdosh-architect. Original body sha256: "
+PREVIOUS_NAMES = {"komdosh-tester": "komdosh-qa", "komdosh-deployer": "komdosh-delivery"}
 
 # Version 2.0.0 linked these exact role bodies from the source checkout.
 LEGACY_HASHES = {
@@ -34,14 +35,30 @@ def packaged_roles():
 
 
 def matches_packaged_link(target: Path, source: Path, body: bytes) -> bool:
-    linked = target.resolve(strict=True)
-    layout = Path("plugins/komdosh-architect/skills/komdosh-orchestrate/roles") / source.name
+    linked = target.resolve()
+    layout = Path("plugins/komdosh-architect/skills/komdosh-orchestrate/roles") / target.name
     if linked != source and linked.parts[-len(layout.parts):] != layout.parts:
         return False
     if not linked.is_file():
-        return False
+        # A 2.0 source link can dangle after the source checkout adopts the new name.
+        return (target.name != source.name and not linked.exists()
+                and linked.with_name(source.name).is_file()
+                and linked.with_name(source.name).read_bytes() == source.read_bytes())
     previous = linked.read_bytes()
-    return previous == body or hashlib.sha256(previous).hexdigest() == LEGACY_HASHES.get(source.name)
+    return previous == body or hashlib.sha256(previous).hexdigest() == LEGACY_HASHES.get(target.name)
+
+
+def workspace_roles(target_dir):
+    for source in packaged_roles():
+        body = source.read_bytes()
+        yield source, target_dir / source.name, body
+        previous = PREVIOUS_NAMES.get(source.stem)
+        if previous:
+            target = target_dir / f"{previous}.toml"
+            if target.is_file() or target.is_symlink():
+                alias = body.replace(f'name = "{source.stem}"'.encode(),
+                                     f'name = "{previous}"'.encode(), 1)
+                yield source, target, alias
 
 
 def install(workspace: Path, check: bool = False) -> None:
@@ -52,12 +69,13 @@ def install(workspace: Path, check: bool = False) -> None:
     if root not in target_dir.resolve().parents:
         raise ValueError(f"Native role directory is outside this workspace: {target_dir}")
     pending = []
-    for source in packaged_roles():
-        target = target_dir / source.name
-        body = source.read_bytes()
+    for source, target, body in workspace_roles(target_dir):
         desired = marked(body)
         if target.is_symlink():
             if not matches_packaged_link(target, source, body):
+                if target.name != source.name:
+                    print(f"Preserved local role override {target}")
+                    continue
                 raise ValueError(f"Existing unrelated link: {target}")
         elif target.exists():
             if not target.is_file():
@@ -65,8 +83,11 @@ def install(workspace: Path, check: bool = False) -> None:
             existing = target.read_bytes()
             if existing == desired:
                 continue
-            _, _, body = existing.partition(b"\n")
-            if existing != marked(body):
+            _, _, original_body = existing.partition(b"\n")
+            if existing != marked(original_body):
+                if target.name != source.name:
+                    print(f"Preserved local role override {target}")
+                    continue
                 raise ValueError(f"Existing or locally edited role: {target}")
         pending.append((target, desired))
     if check and pending:
