@@ -34,6 +34,8 @@ Explicit invocation works too. Use `$komdosh-architect:komdosh-orchestrate` for 
 | Test | komdosh-tester | Independent verdict per criterion, with the verified revision and evidence |
 | Deploy when requested or covered by project policy | komdosh-deployer | Final revision, CI and release evidence returned to the tester |
 
+For a single change with a known owner and check, the orchestrator can plan inline and assign one implementer. Use the dedicated planner for discovery or dependencies. Add `komdosh-reviewer` for a requested review or a concrete risk the planned tests leave open, such as an older client consuming a changed contract. An existing project review can cover that step. The tester gives the final verdict on every completed task.
+
 The tester sends a defect to its implementer and a missing requirement to the planner. Before the main chat reports completion, the tester verifies the final commit and the actual results of the required checks, including results collected after an early source review. The same completion rule applies to a local-only task. When delivery is authorized, the deployer returns its evidence to the tester. A changed revision goes back for verification of the affected checks. These transitions run in the active Codex thread.
 
 ## Run multiple tasks
