@@ -11,10 +11,10 @@ codex plugin add komdosh-architect@komdosh-architect
 
 For an existing Git marketplace, run `codex plugin marketplace upgrade komdosh-architect` and `codex plugin add komdosh-architect@komdosh-architect`. Open a fresh Codex chat in the target workspace.
 
-The plugin packages the role instructions with the skill. It can delegate through built-in agents immediately. To also expose the named agent types to other workflows in a trusted project, run the following from a stable checkout of this repository. It links the packaged TOML definitions into the workspace and preserves existing custom roles. Update the checkout alongside the plugin when using links.
+The plugin packages the role instructions with the skill. It can delegate through built-in agents immediately. To expose the named agent types to other workflows in a trusted project, run the bundled installer from the installed plugin (or use the same path under the plugin in this checkout). Rerun it after an upgrade. It writes regular TOML files, refreshes unmodified managed definitions and reports conflicts with local edits.
 
 ```sh
-python3 scripts/link_roles.py /path/to/workspace
+python3 skills/komdosh-orchestrate/scripts/install_roles.py /path/to/workspace
 ```
 
 ## Use
