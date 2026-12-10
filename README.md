@@ -37,6 +37,8 @@ Explicit invocation works too. Use `$komdosh-architect:komdosh-orchestrate` for 
 
 For a single change with a known owner and check, the orchestrator can plan inline and assign one implementer. Use the dedicated planner for discovery or dependencies. Add `komdosh-reviewer` for a requested review or a concrete risk the planned tests leave open, such as an older client consuming a changed contract. An existing project review can cover that step. The tester gives the final verdict on every completed task.
 
+The orchestrator chooses each subagent's model and reasoning effort from the options available in that Codex session. For example, it can assign a fast model at low effort to run a known regression check and a more capable model with deeper reasoning to investigate conflicting results across services. This works with your existing ChatGPT sign-in and requires no model configuration.
+
 The orchestrator calls the investigator before planning when reproducing a bug would change the next decision. An existing reliable reproducer goes straight to the implementer and tester. For a change spanning a mobile app and a web client, two instances of the general implementer can work in parallel if they have separate write scopes and an agreed contract.
 
 When the user or workspace requests review reporting, the reviewer posts the acceptance impact to the linked issue and the technical findings to each existing merge request. Reports name the reviewed revision and are updated after a re-review. A task with a single reporting destination uses that destination.
