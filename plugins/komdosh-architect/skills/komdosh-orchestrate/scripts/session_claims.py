@@ -19,7 +19,7 @@ def coordinate(registry, action, keys, owner, previous=None):
         raise ValueError("The registry path must be absolute and shared by all sessions.")
     keys = sorted({key.strip().casefold() for key in keys})
     if any(not key or ":" not in key or not all(key.split(":", 1)) for key in keys):
-        raise ValueError("Use scoped keys such as task:issue-123 or dev:app-name.")
+        raise ValueError("Use scoped keys such as task:issue-123 or resource:name.")
     if action != "status" and (not keys or not owner):
         raise ValueError("Mutations require keys and the root session identity.")
     if action == "transfer" and (not previous or previous == owner):

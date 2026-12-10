@@ -42,7 +42,11 @@ Configure a common local registry path in the umbrella AGENTS.md when using seve
 
 ## Adapt to a workspace
 
+The plugin owns agent roles, scheduling independent work, claim ownership, feedback and acceptance. A workspace supplies the task source, resource names, verification tools and authorized delivery route through its existing AGENTS.md. A small project can use a plain-text task and local QA with no tracker, CI or release environment.
+
 In the project's AGENTS.md route direct `fully autonomously implement <task>` requests to `$komdosh-architect:komdosh-orchestrate` and explicitly request delegation. Link local issue sources, verification commands, approval rules and release procedures there. To extend the graph, specify when the stage runs, its owner, the evidence it produces and what happens on failure. For example, after candidate QA a release agent can wait for CI on the accepted SHA and return the deployed digest for live QA. Quoting the trigger in a setup or review request does not start a development run.
+
+For a concrete example, a command-line tool might get its requirements from the prompt, use its test suite and an invocation on a sample file for QA, and publish packages only on an explicit release request. A multi-repository workspace can link a separate local policy from AGENTS.md for its task tracker, shared registry, acceptance environment and promotion rules. Both use the same installed plugin.
 
 ## Upgrade from 1.x
 
